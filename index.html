@@ -1,0 +1,730 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>3D Chatbot - Pure Conversation</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        body {
+            font-family: 'Inter', sans-serif;
+            margin: 0;
+            overflow: hidden;
+            background-color: #111827;
+        }
+
+        #c {
+            display: block;
+            width: 100%;
+            height: 100%;
+        }
+
+        /* UI Styles */
+        #ui-container {
+            position: absolute;
+            bottom: 0;
+            left: 0;
+            right: 0;
+            padding: 1.5rem;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            gap: 0.5rem;
+            z-index: 10;
+            pointer-events: none;
+        }
+
+        #ui-container>* {
+            pointer-events: auto;
+        }
+
+        /* Memory Sidebar */
+        #memory-sidebar {
+            position: absolute;
+            top: 0;
+            right: 0;
+            width: 300px;
+            height: 100%;
+            background-color: rgba(17, 24, 39, 0.95);
+            border-left: 1px solid rgba(255, 255, 255, 0.1);
+            backdrop-filter: blur(10px);
+            transform: translateX(100%);
+            transition: transform 0.3s ease-in-out;
+            z-index: 50;
+            display: flex;
+            flex-direction: column;
+            padding: 1rem;
+            box-shadow: -5px 0 15px rgba(0, 0, 0, 0.5);
+        }
+
+        #memory-sidebar.open {
+            transform: translateX(0);
+        }
+
+        .memory-item {
+            background-color: rgba(255, 255, 255, 0.05);
+            border-radius: 0.5rem;
+            padding: 0.75rem;
+            margin-bottom: 0.75rem;
+            font-size: 0.85rem;
+            color: #E5E7EB;
+            position: relative;
+            border: 1px solid rgba(255, 255, 255, 0.05);
+        }
+
+        .memory-role {
+            font-weight: bold;
+            font-size: 0.75rem;
+            margin-bottom: 0.25rem;
+            display: block;
+            text-transform: uppercase;
+            color: #9CA3AF;
+        }
+
+        .delete-mem-btn {
+            position: absolute;
+            top: 5px;
+            right: 5px;
+            background: none;
+            border: none;
+            color: #EF4444;
+            cursor: pointer;
+            opacity: 0.6;
+            font-size: 1rem;
+        }
+
+        .delete-mem-btn:hover {
+            opacity: 1;
+        }
+
+        #memory-list {
+            flex-grow: 1;
+            overflow-y: auto;
+            margin-top: 1rem;
+        }
+
+        /* Input & Buttons */
+        #input-wrapper {
+            position: relative;
+            width: 100%;
+            max-width: 400px;
+        }
+
+        #chat-input {
+            background-color: rgba(255, 255, 255, 0.1);
+            border: 1px solid rgba(255, 255, 255, 0.2);
+            color: white;
+            border-radius: 0.5rem;
+            padding: 0.75rem 1rem;
+            width: 100%;
+            backdrop-filter: blur(10px);
+            -webkit-backdrop-filter: blur(10px);
+            outline: none;
+        }
+
+        #chat-input::placeholder {
+            color: #9CA3AF;
+        }
+
+        #image-preview-container {
+            position: absolute;
+            bottom: 110%;
+            left: 0;
+            background-color: rgba(0, 0, 0, 0.8);
+            padding: 0.5rem;
+            border-radius: 0.5rem;
+            border: 1px solid rgba(255, 255, 255, 0.2);
+            display: flex;
+            align-items: center;
+            gap: 0.5rem;
+            max-width: 200px;
+        }
+
+        #image-preview-container.hidden {
+            display: none;
+        }
+
+        #preview-img {
+            width: 40px;
+            height: 40px;
+            object-fit: cover;
+            border-radius: 0.25rem;
+        }
+
+        #remove-image {
+            background: none;
+            border: none;
+            color: #EF4444;
+            font-weight: bold;
+            cursor: pointer;
+            font-size: 1.2rem;
+            line-height: 1;
+            padding: 0;
+            margin-bottom: 2px;
+        }
+
+        .btn {
+            color: white;
+            font-weight: 600;
+            border-radius: 0.5rem;
+            padding: 0.75rem 1.5rem;
+            border: none;
+            cursor: pointer;
+            transition: all 0.2s;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+
+        #send-button {
+            background-color: #3B82F6;
+        }
+
+        #send-button:hover {
+            background-color: #2563EB;
+        }
+
+        #send-button:disabled {
+            opacity: 0.5;
+            cursor: not-allowed;
+        }
+
+        .icon-btn {
+            background-color: #4B5563;
+            padding: 0.75rem;
+            border-radius: 50%;
+            width: 46px;
+            height: 46px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            border: none;
+            cursor: pointer;
+            color: white;
+            transition: background-color 0.2s;
+        }
+
+        .icon-btn:hover {
+            background-color: #6B7280;
+        }
+
+        #memory-toggle.active {
+            background-color: #8B5CF6;
+        }
+
+        #mic-button.listening {
+            background-color: #EF4444;
+            animation: pulse 1.5s infinite;
+        }
+
+        #speaker-button.muted {
+            background-color: #374151;
+            opacity: 0.7;
+        }
+
+        @keyframes pulse {
+            0% {
+                box-shadow: 0 0 0 0 rgba(239, 68, 68, 0.7);
+            }
+
+            70% {
+                box-shadow: 0 0 0 10px rgba(239, 68, 68, 0);
+            }
+
+            100% {
+                box-shadow: 0 0 0 0 rgba(239, 68, 68, 0);
+            }
+        }
+
+        #loading-overlay {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background-color: rgba(0, 0, 0, 0.7);
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            color: white;
+            font-size: 1.25rem;
+            z-index: 100;
+            flex-direction: column;
+            gap: 10px;
+        }
+
+        #weather-status {
+            font-size: 0.8rem;
+            color: #9CA3AF;
+        }
+    </style>
+</head>
+
+<body>
+    <canvas id="c"></canvas>
+
+    <div id="loading-overlay">
+        <div>Loading 3D Model...</div>
+        <div id="weather-status">Waiting for location access...</div>
+    </div>
+
+    <div id="memory-sidebar">
+        <div class="flex justify-between items-center mb-4 border-b border-gray-700 pb-2">
+            <h2 class="text-white font-bold text-lg">Memory Bank</h2>
+            <button id="close-memory" class="text-gray-400 hover:text-white">✕</button>
+        </div>
+        <div class="text-xs text-gray-400 mb-2">
+            The robot remembers these items. Click '×' to make it forget a specific memory.
+        </div>
+        <div id="memory-list"></div>
+        <button id="clear-memory"
+            class="mt-4 w-full py-2 bg-red-600/20 text-red-400 border border-red-600/50 rounded hover:bg-red-600/40 transition">
+            Forget Everything
+        </button>
+    </div>
+
+    <div id="ui-container">
+        <input type="file" id="image-upload" accept="image/*" style="display: none;">
+
+        <button id="memory-toggle" class="icon-btn" title="View Memory">
+            <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none"
+                stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M2 20h.01" />
+                <path d="M7 20v-4" />
+                <path d="M12 20v-8" />
+                <path d="M17 20V8" />
+                <path d="M22 4v16" />
+                <path d="M4 20h16" />
+            </svg>
+        </button>
+
+        <button id="speaker-button" class="icon-btn" title="Toggle Voice Output">
+            <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none"
+                stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"></polygon>
+                <path d="M19.07 4.93a10 10 0 0 1 0 14.14M15.54 8.46a5 5 0 0 1 0 7.07"></path>
+            </svg>
+        </button>
+
+        <button id="camera-button" class="icon-btn" title="Analyze Image">
+            <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none"
+                stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"></path>
+                <circle cx="12" cy="13" r="4"></circle>
+            </svg>
+        </button>
+
+        <button id="mic-button" class="icon-btn" title="Toggle Auto-Conversation Mode">
+            <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none"
+                stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M12 1a3 3 0 0 0-3 3v8a3 3 0 0 0 6 0V4a3 3 0 0 0-3-3z"></path>
+                <path d="M19 10v2a7 7 0 0 1-14 0v-2"></path>
+                <line x1="12" y1="19" x2="12" y2="23"></line>
+                <line x1="8" y1="23" x2="16" y2="23"></line>
+            </svg>
+        </button>
+
+        <div id="input-wrapper">
+            <div id="image-preview-container" class="hidden">
+                <img id="preview-img" src="" alt="Preview">
+                <button id="remove-image" title="Remove image">×</button>
+            </div>
+            <input type="text" id="chat-input" placeholder="Type or click Mic to speak...">
+        </div>
+        <button id="send-button" class="btn">Send ✨</button>
+    </div>
+
+    <script type="importmap">
+        {
+            "imports": {
+                "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js",
+                "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"
+            }
+        }
+    </script>
+
+    <script type="module">
+        import * as THREE from 'three';
+        import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+        import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+
+        let scene, camera, renderer, clock, mixer, controls;
+        const actions = {};
+        let activeAction;
+        let modelReady = false;
+        let isMuted = false;
+        let isSpeaking = false;
+        let isAutoConversation = false;
+        let recognition = null;
+        let attachedImageBase64 = null;
+        let attachedImageMime = null;
+        let localWeatherData = "Local weather data is currently unavailable.";
+        let roboMemory = JSON.parse(localStorage.getItem('roboMemory')) || [];
+
+        // DOM Elements
+        const loadingOverlay = document.getElementById('loading-overlay');
+        const weatherStatus = document.getElementById('weather-status');
+        const sendButton = document.getElementById('send-button');
+        const chatInput = document.getElementById('chat-input');
+        const micButton = document.getElementById('mic-button');
+        const speakerButton = document.getElementById('speaker-button');
+        const cameraButton = document.getElementById('camera-button');
+        const imageUpload = document.getElementById('image-upload');
+        const imagePreviewContainer = document.getElementById('image-preview-container');
+        const previewImg = document.getElementById('preview-img');
+        const removeImageBtn = document.getElementById('remove-image');
+        const memoryToggle = document.getElementById('memory-toggle');
+        const memorySidebar = document.getElementById('memory-sidebar');
+        const memoryList = document.getElementById('memory-list');
+        const closeMemoryBtn = document.getElementById('close-memory');
+        const clearMemoryBtn = document.getElementById('clear-memory');
+
+        const oneShotAnimations = ['Wave', 'Talk', 'ThumbsUp', 'Jump', 'Yes', 'No', 'Punch', 'Dance'];
+        const loopAnimations = ['Idle', 'Walking', 'Running', 'Sitting', 'Standing'];
+
+        function init() {
+            scene = new THREE.Scene();
+            scene.background = new THREE.Color(0x111827);
+            scene.fog = new THREE.Fog(0x111827, 5, 20);
+            clock = new THREE.Clock();
+
+            renderer = new THREE.WebGLRenderer({ canvas: document.getElementById('c'), antialias: true });
+            renderer.setSize(window.innerWidth, window.innerHeight);
+            renderer.setPixelRatio(window.devicePixelRatio);
+            renderer.outputEncoding = THREE.sRGBEncoding;
+
+            camera = new THREE.PerspectiveCamera(50, window.innerWidth / window.innerHeight, 0.1, 1000);
+            camera.position.set(0, 1.5, 5);
+
+            const ambientLight = new THREE.AmbientLight(0xffffff, 0.5);
+            scene.add(ambientLight);
+            const dirLight = new THREE.DirectionalLight(0xffffff, 1);
+            dirLight.position.set(5, 10, 7.5);
+            scene.add(dirLight);
+
+            const floorGeometry = new THREE.PlaneGeometry(50, 50);
+            const floorMaterial = new THREE.MeshStandardMaterial({ color: 0x1F2937 });
+            const floor = new THREE.Mesh(floorGeometry, floorMaterial);
+            floor.rotation.x = -Math.PI / 2;
+            scene.add(floor);
+
+            controls = new OrbitControls(camera, renderer.domElement);
+            controls.target.set(0, 1, 0);
+            controls.enableDamping = true;
+            controls.update();
+
+            const loader = new GLTFLoader();
+            loader.load('https://threejs.org/examples/models/gltf/RobotExpressive/RobotExpressive.glb',
+                (gltf) => {
+                    const model = gltf.scene;
+                    model.scale.set(0.75, 0.75, 0.75);
+                    scene.add(model);
+                    mixer = new THREE.AnimationMixer(model);
+                    gltf.animations.forEach((clip) => {
+                        const action = mixer.clipAction(clip);
+                        actions[clip.name] = action;
+                        if (oneShotAnimations.includes(clip.name)) {
+                            action.setLoop(THREE.LoopOnce);
+                            action.clampWhenFinished = true;
+                        }
+                    });
+                    mixer.addEventListener('finished', (e) => {
+                        if (e.action === activeAction && !isSpeaking) {
+                            transitionTo('Idle');
+                        }
+                    });
+                    activeAction = actions['Idle'];
+                    activeAction.play();
+                    loadingOverlay.style.display = 'none';
+                    modelReady = true;
+                    sendButton.disabled = false;
+                },
+                undefined,
+                (error) => {
+                    console.error('An error happened while loading the model:', error);
+                    loadingOverlay.textContent = 'Error loading model.';
+                }
+            );
+
+            window.addEventListener('resize', onWindowResize);
+            sendButton.addEventListener('click', onSendClick);
+            chatInput.addEventListener('keydown', (e) => { if (e.key === 'Enter') onSendClick(); });
+            sendButton.disabled = true;
+
+            speakerButton.addEventListener('click', () => {
+                isMuted = !isMuted;
+                speakerButton.classList.toggle('muted', isMuted);
+                if (isMuted) window.speechSynthesis.cancel();
+            });
+
+            cameraButton.addEventListener('click', () => imageUpload.click());
+            imageUpload.addEventListener('change', (e) => {
+                const file = e.target.files[0];
+                if (file) {
+                    const reader = new FileReader();
+                    reader.onload = (e) => {
+                        const result = e.target.result;
+                        attachedImageBase64 = result.substring(result.indexOf(',') + 1);
+                        attachedImageMime = file.type;
+                        previewImg.src = result;
+                        imagePreviewContainer.classList.remove('hidden');
+                        if (chatInput.value.trim() === '') chatInput.placeholder = "Ask about this image...";
+                    };
+                    reader.readAsDataURL(file);
+                }
+            });
+            removeImageBtn.addEventListener('click', () => {
+                attachedImageBase64 = null;
+                attachedImageMime = null;
+                imageUpload.value = '';
+                imagePreviewContainer.classList.add('hidden');
+                chatInput.placeholder = "Type or speak...";
+            });
+
+            memoryToggle.addEventListener('click', () => {
+                memorySidebar.classList.toggle('open');
+                memoryToggle.classList.toggle('active');
+                renderMemoryList();
+            });
+            closeMemoryBtn.addEventListener('click', () => {
+                memorySidebar.classList.remove('open');
+                memoryToggle.classList.remove('active');
+            });
+            clearMemoryBtn.addEventListener('click', () => {
+                if (confirm("Are you sure? The robot will forget everything.")) {
+                    roboMemory = [];
+                    saveMemory();
+                    renderMemoryList();
+                }
+            });
+
+            setupSpeechRecognition();
+            fetchLocalWeather();
+            renderMemoryList();
+        }
+
+        function saveMemory() { localStorage.setItem('roboMemory', JSON.stringify(roboMemory)); }
+        function addToMemory(role, text) {
+            if (roboMemory.length > 20) roboMemory.shift();
+            roboMemory.push({ role, text });
+            saveMemory();
+            if (memorySidebar.classList.contains('open')) renderMemoryList();
+        }
+        function renderMemoryList() {
+            memoryList.innerHTML = '';
+            if (roboMemory.length === 0) {
+                memoryList.innerHTML = '<div class="text-gray-500 text-center italic mt-10">Memory is empty.</div>';
+                return;
+            }
+            roboMemory.forEach((mem, index) => {
+                const div = document.createElement('div');
+                div.className = 'memory-item';
+                div.innerHTML = `<span class="memory-role">${mem.role}</span><div class="pr-6">${mem.text}</div><button class="delete-mem-btn" data-index="${index}">×</button>`;
+                memoryList.appendChild(div);
+            });
+            document.querySelectorAll('.delete-mem-btn').forEach(btn => {
+                btn.addEventListener('click', (e) => {
+                    const idx = parseInt(e.target.dataset.index);
+                    roboMemory.splice(idx, 1);
+                    saveMemory();
+                    renderMemoryList();
+                });
+            });
+            memoryList.scrollTop = memoryList.scrollHeight;
+        }
+
+        function fetchLocalWeather() {
+            if (!navigator.geolocation) { weatherStatus.textContent = "Geolocation not supported."; return; }
+            navigator.geolocation.getCurrentPosition(async (position) => {
+                const lat = position.coords.latitude;
+                const lon = position.coords.longitude;
+                weatherStatus.textContent = "Fetching weather...";
+                try {
+                    const apiUrl = `https://api.open-meteo.com/v1/forecast?latitude=${lat}&longitude=${lon}&current_weather=true`;
+                    const res = await fetch(apiUrl);
+                    if (!res.ok) throw new Error("Weather API failed");
+                    const data = await res.json();
+                    const w = data.current_weather;
+                    localWeatherData = `Current location: ${lat.toFixed(2)}, ${lon.toFixed(2)}. Temp: ${w.temperature}°C, Wind: ${w.windspeed} km/h.`;
+                    weatherStatus.textContent = "Weather data loaded.";
+                } catch (e) { weatherStatus.textContent = "Could not fetch weather."; }
+            }, (err) => { weatherStatus.textContent = "Location access denied."; });
+        }
+
+        function setupSpeechRecognition() {
+            const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+            if (!SpeechRecognition) { micButton.style.display = 'none'; return; }
+            recognition = new SpeechRecognition();
+            recognition.continuous = false;
+            recognition.lang = 'en-US';
+            recognition.interimResults = true;
+            recognition.maxAlternatives = 1;
+
+            micButton.addEventListener('click', () => {
+                if (isAutoConversation) {
+                    isAutoConversation = false;
+                    recognition.stop();
+                    micButton.classList.remove('listening');
+                    chatInput.placeholder = "Type or speak...";
+                } else {
+                    isAutoConversation = true;
+                    startListening();
+                }
+            });
+            recognition.onstart = () => {
+                micButton.classList.add('listening');
+                chatInput.placeholder = "Listening...";
+                chatInput.value = "";
+            };
+            recognition.onend = () => {
+                micButton.classList.remove('listening');
+                if (isAutoConversation && !isSpeaking && !sendButton.disabled) {
+                    try { recognition.start(); } catch (e) { }
+                }
+            };
+            recognition.onresult = (event) => {
+                let interimTranscript = '';
+                let finalTranscript = '';
+                for (let i = event.resultIndex; i < event.results.length; ++i) {
+                    if (event.results[i].isFinal) finalTranscript += event.results[i][0].transcript;
+                    else interimTranscript += event.results[i][0].transcript;
+                }
+                if (finalTranscript || interimTranscript) chatInput.value = finalTranscript || interimTranscript;
+                if (finalTranscript) onSendClick();
+            };
+            recognition.onerror = (event) => {
+                if (event.error !== 'no-speech') {
+                    isAutoConversation = false;
+                    micButton.classList.remove('listening');
+                }
+            };
+        }
+
+        function startListening() { try { recognition.start(); } catch (err) { } }
+        function onWindowResize() {
+            camera.aspect = window.innerWidth / window.innerHeight;
+            camera.updateProjectionMatrix();
+            renderer.setSize(window.innerWidth, window.innerHeight);
+        }
+        function transitionTo(actionName, fadeDuration = 0.3) {
+            let newAction = actions[actionName];
+            if (!newAction) newAction = actions['Talk'];
+            if (!newAction) newAction = actions['Idle'];
+            if (!newAction) return;
+            if (activeAction === newAction && loopAnimations.includes(actionName)) return;
+            newAction.reset().setEffectiveTimeScale(1).setEffectiveWeight(1);
+            newAction.fadeIn(fadeDuration);
+            if (activeAction) activeAction.fadeOut(fadeDuration);
+            newAction.play();
+            activeAction = newAction;
+        }
+        function inferAnimation(text) {
+            const lower = text.toLowerCase();
+            if (lower.match(/\b(hi|hello|hey|wave)\b/)) return 'Wave';
+            if (lower.match(/\b(yes|sure|okay|correct)\b/)) return 'Yes';
+            if (lower.match(/\b(no|nope|sorry|wrong)\b/)) return 'No';
+            if (lower.match(/\b(dance|party|music)\b/)) return 'Dance'; // Just dances, doesn't play
+            if (lower.match(/\b(fight|punch|attack)\b/)) return 'Punch';
+            if (lower.match(/\b(great|good|awesome|thumbs)\b/)) return 'ThumbsUp';
+            return 'Talk';
+        }
+
+        async function onSendClick() {
+            if (!modelReady || sendButton.disabled) return;
+            let inputText = chatInput.value.trim();
+            if (!inputText && attachedImageBase64) inputText = "What is in this image?";
+            else if (!inputText) return;
+            if (recognition) recognition.stop();
+            sendButton.disabled = true;
+
+            transitionTo('Walking');
+            addToMemory('user', inputText);
+            await getGeminiResponseOptimized(inputText, attachedImageBase64, attachedImageMime);
+            if (attachedImageBase64) removeImageBtn.click();
+        }
+
+        async function getGeminiResponseOptimized(userQuery, base64Image = null, mimeType = null) {
+            const apiKey = "YOUR_API_KEY"; // <-- REPLACE if needed
+            const apiUrl = `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash-preview-09-2025:generateContent?key=${apiKey}`;
+            const memoryContext = roboMemory.map(m => `${m.role.toUpperCase()}: ${m.text}`).join('\n');
+
+            const systemPrompt = `You are 'Robo', a friendly 3D robot. 
+            Respond in plain text. Keep it extremely short (under 2 sentences).
+            Be helpful, witty, and concise.
+
+            CONTEXT: ${localWeatherData}
+            MEMORY: ${memoryContext}`;
+
+            const parts = [{ text: userQuery }];
+            if (base64Image && mimeType) parts.push({ inlineData: { mimeType: mimeType, data: base64Image } });
+
+            const payload = {
+                contents: [{ parts: parts }],
+                systemInstruction: { parts: [{ text: systemPrompt }] }
+            };
+
+            try {
+                const response = await fetch(apiUrl, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify(payload)
+                });
+                if (!response.ok) throw new Error(`HTTP error! status: ${response.status}`);
+                const result = await response.json();
+                const part = result.candidates?.[0]?.content?.parts?.[0];
+                const responseText = part?.text || "";
+
+                chatInput.value = "";
+                if (responseText) {
+                    addToMemory('model', responseText);
+                    const anim = inferAnimation(responseText);
+                    transitionTo(anim);
+                    speakNative(responseText, () => {
+                        transitionTo('Idle');
+                        sendButton.disabled = false;
+                        if (isAutoConversation) startListening();
+                    });
+                } else {
+                    transitionTo('No');
+                    sendButton.disabled = false;
+                    if (isAutoConversation) startListening();
+                }
+
+            } catch (error) {
+                console.error('API Error:', error);
+                speakNative("Sorry, connection error.", () => {
+                    transitionTo('Idle');
+                    sendButton.disabled = false;
+                    if (isAutoConversation) startListening();
+                });
+            }
+        }
+
+        function speakNative(text, onEndCallback) {
+            if (isMuted) { if (onEndCallback) setTimeout(onEndCallback, 1500); return; }
+            window.speechSynthesis.cancel();
+            const utterance = new SpeechSynthesisUtterance(text);
+            utterance.lang = 'en-US';
+            utterance.rate = 1.1;
+            utterance.pitch = 1.0;
+            isSpeaking = true;
+            utterance.onend = () => { isSpeaking = false; if (onEndCallback) onEndCallback(); };
+            utterance.onerror = (e) => { isSpeaking = false; if (onEndCallback) onEndCallback(); };
+            window.speechSynthesis.speak(utterance);
+        }
+
+        function animate() {
+            requestAnimationFrame(animate);
+            const dt = clock.getDelta();
+            if (mixer) mixer.update(dt);
+            if (controls) controls.update();
+            renderer.render(scene, camera);
+        }
+
+        init();
+        animate();
+    </script>
+</body>
+
+</html>
